@@ -80,8 +80,7 @@ fun CustomNavigationState.toEntries(
                 backStack = stack,
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-                    // Like rememberViewModelStoreNavEntryDecorator(), plus parent sharing.
-                    rememberCustomSharedViewModelStoreNavEntryDecorator<NavKey>(),
+                    rememberCustomViewModelStoreNavEntryDecorator<NavKey>(),
                 ),
                 entryProvider = entryProvider,
             )

@@ -127,7 +127,7 @@ private val recipes = listOf(
     Recipe("Hilt - Modular Navigation", HiltDeepLinkActivity::class.java),
     Recipe("Koin - Modular Navigation", KoinDeepLinkActivity::class.java),
     Recipe(
-        "Hilt - Modular multiple stacks with shared ViewModel",
+        "Hilt - Modular multiple stacks with shared state",
         CustomModularMultipleStacksActivity::class.java
     ),
     Recipe("Dynamic Feature Module Navigation", DynamicFeatureActivity::class.java),

@@ -2,17 +2,16 @@ package com.example.nav3recipes.modularmultiplestacks.feature.featureA.impl
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,33 +52,16 @@ internal fun CustomTabAScreen(
     }
 }
 
+/** Placeholder: only a title for now. */
 @Composable
-internal fun CustomFeatureADetailScreen(
-    id: Int,
-    visitedCount: Int,
-    count: Int,
-    onIncrement: () -> Unit,
-    onOpenFeatureBDetail: () -> Unit,
-    onOpenBottomSheet: () -> Unit,
-) {
-    Column(
+internal fun CustomFeatureADetailScreen(id: Int) {
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        contentAlignment = Alignment.Center,
     ) {
         Text("Feature A detail $id", style = MaterialTheme.typography.headlineMedium)
-        Text("Details visited in tab A: $visitedCount")
-        Button(onClick = onIncrement) {
-            Text("Counter: $count")
-        }
-        OutlinedButton(onClick = dropUnlessResumed(block = onOpenFeatureBDetail)) {
-            Text("Open feature B detail")
-        }
-        OutlinedButton(onClick = dropUnlessResumed(block = onOpenBottomSheet)) {
-            Text("Open bottom sheet")
-        }
     }
 }
 

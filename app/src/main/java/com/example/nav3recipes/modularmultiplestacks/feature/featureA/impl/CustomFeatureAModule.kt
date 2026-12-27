@@ -5,14 +5,12 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomBottomSheetSceneStrategy
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomEntryProviderInstaller
-import com.example.nav3recipes.modularmultiplestacks.core.navigation.LocalCustomSharedViewModelStoreOwner
-import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomSharedViewModelStoreNavEntryDecorator
+import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomSavedState
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomTopLevelDestination
 import com.example.nav3recipes.modularmultiplestacks.feature.featureA.api.CustomFeatureADetail
 import com.example.nav3recipes.modularmultiplestacks.feature.featureA.api.CustomTabA
@@ -21,14 +19,9 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityRetainedComponent
+import dagger.hilt.android.scopes.ActivityRetainedScoped
 import dagger.multibindings.IntoSet
 import kotlinx.serialization.Serializable
-
-/**
- * Content key of the [CustomTabA] entry. Entries that name it as their parent share its
- * `ViewModelStore`, which lives as long as tab A's root.
- */
-private const val FEATURE_A_SCOPE = "featureA"
 
 /** Shown as a dialog. Only this feature navigates here, so the key lives in `impl`. */
 @Serializable
@@ -40,7 +33,20 @@ internal data class CustomFeatureABottomSheet(val id: Int) : NavKey
 
 @Module
 @InstallIn(ActivityRetainedComponent::class)
-object CustomFeatureAModule {
+internal object CustomFeatureAModule {
+
+    /**
+     * One [CustomFeatureAState] per activity, kept across configuration changes. Nothing outside
+     * this module asks for it, so only feature A's installer below can reach it.
+     */
+    @Provides
+    @ActivityRetainedScoped
+    fun provideState(): CustomFeatureAState = CustomFeatureAState()
+
+    /** Lets the activity save the state for process death without knowing its type. */
+    @IntoSet
+    @Provides
+    fun provideSavedState(state: CustomFeatureAState): CustomSavedState = state
 
     @IntoSet
     @Provides
@@ -55,11 +61,13 @@ object CustomFeatureAModule {
     @OptIn(ExperimentalMaterial3Api::class)
     @IntoSet
     @Provides
-    fun provideEntryProviderInstaller(): CustomEntryProviderInstaller = { navigator ->
-        entry<CustomTabA>(clazzContentKey = { FEATURE_A_SCOPE }) {
-            // This entry's own ViewModelStore is the feature A scope.
-            val sharedViewModel = hiltViewModel<CustomFeatureASharedViewModel>()
-            val visitedIds by sharedViewModel.visitedIds.collectAsStateWithLifecycle()
+    fun provideEntryProviderInstaller(
+        state: CustomFeatureAState,
+    ): CustomEntryProviderInstaller = { navigator ->
+        // Every entry below captures the same `state`. An entry shares it by using it; an entry
+        // that doesn't mention it has no way to get it.
+        entry<CustomTabA> {
+            val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
 
             CustomTabAScreen(
                 visitedIds = visitedIds,
@@ -67,72 +75,36 @@ object CustomFeatureAModule {
                 onOpenDialog = { navigator.navigate(CustomFeatureADialog) },
             )
         }
-        entry<CustomFeatureADetail>(
-            metadata = CustomSharedViewModelStoreNavEntryDecorator.parent(FEATURE_A_SCOPE),
-        ) { key ->
-            // Same instance as CustomTabA's, taken from the parent entry's ViewModelStore.
-            val sharedViewModel = hiltViewModel<CustomFeatureASharedViewModel>(
-                viewModelStoreOwner = LocalCustomSharedViewModelStoreOwner.current,
-            )
-            // Scoped to this entry only: every CustomFeatureADetail(id) gets its own instance.
-            val detailViewModel =
-                hiltViewModel<CustomFeatureADetailViewModel, CustomFeatureADetailViewModel.Factory>(
-                    creationCallback = { factory -> factory.create(key) },
-                )
+        entry<CustomFeatureADetail> { key ->
+            LaunchedEffect(key.id) { state.markVisited(key.id) }
 
-            val visitedIds by sharedViewModel.visitedIds.collectAsStateWithLifecycle()
-            val count by detailViewModel.count.collectAsStateWithLifecycle()
-
-            LaunchedEffect(key.id) { sharedViewModel.markVisited(key.id) }
-
-            CustomFeatureADetailScreen(
-                id = key.id,
-                visitedCount = visitedIds.size,
-                count = count,
-                onIncrement = detailViewModel::increment,
-                // CustomFeatureBDetail comes from feature.featureB.api. It isn't a top level route,
-                // so it is pushed onto tab A's back stack.
-                onOpenFeatureBDetail = { navigator.navigate(CustomFeatureBDetail(id = key.id)) },
-                onOpenBottomSheet = { navigator.navigate(CustomFeatureABottomSheet(key.id)) },
-            )
+            CustomFeatureADetailScreen(id = key.id)
         }
-        // Scene metadata and decorator metadata are plain maps, so one entry can be both a
-        // dialog (or bottom sheet) and a child of the feature A scope.
-        entry<CustomFeatureADialog>(
-            metadata = DialogSceneStrategy.dialog() +
-                CustomSharedViewModelStoreNavEntryDecorator.parent(FEATURE_A_SCOPE),
-        ) {
-            val sharedViewModel = hiltViewModel<CustomFeatureASharedViewModel>(
-                viewModelStoreOwner = LocalCustomSharedViewModelStoreOwner.current,
-            )
-            val visitedIds by sharedViewModel.visitedIds.collectAsStateWithLifecycle()
+        entry<CustomFeatureADialog>(metadata = DialogSceneStrategy.dialog()) {
+            val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
 
             CustomFeatureADialogContent(
                 visitedCount = visitedIds.size,
                 onConfirm = {
-                    sharedViewModel.clearVisited()
+                    state.clearVisited()
                     navigator.goBack()
                 },
                 onCancel = { navigator.goBack() },
             )
         }
         entry<CustomFeatureABottomSheet>(
-            metadata = CustomBottomSheetSceneStrategy.bottomSheet() +
-                CustomSharedViewModelStoreNavEntryDecorator.parent(FEATURE_A_SCOPE),
+            metadata = CustomBottomSheetSceneStrategy.bottomSheet(),
         ) { key ->
-            val sharedViewModel = hiltViewModel<CustomFeatureASharedViewModel>(
-                viewModelStoreOwner = LocalCustomSharedViewModelStoreOwner.current,
-            )
-            val visitedIds by sharedViewModel.visitedIds.collectAsStateWithLifecycle()
+            val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
 
             CustomFeatureABottomSheetContent(
                 id = key.id,
                 isVisited = key.id in visitedIds,
                 onToggleVisited = {
                     if (key.id in visitedIds) {
-                        sharedViewModel.markNotVisited(key.id)
+                        state.markNotVisited(key.id)
                     } else {
-                        sharedViewModel.markVisited(key.id)
+                        state.markVisited(key.id)
                     }
                     navigator.goBack()
                 },
