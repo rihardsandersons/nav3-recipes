@@ -113,32 +113,33 @@ internal class CustomFeatureAState {
 }
 ```
 
-`CustomFeatureAModule` decides how many instances exist and who gets one:
+Feature A's installer creates the instance itself, so there is no separate provider for it:
 
 ```kotlin
-@Provides @ActivityRetainedScoped
-fun provideState(): CustomFeatureAState = CustomFeatureAState()
-
 @IntoSet @Provides
-fun provideEntryProviderInstaller(state: CustomFeatureAState): CustomEntryProviderInstaller = { navigator ->
-    entry<CustomTabA> {
-        val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
-        ...
-    }
-    entry<CustomFeatureADetail> { key ->
-        LaunchedEffect(key.id) { state.markVisited(key.id) }
-        ...
+@ActivityRetainedScoped // Runs once per activity, so `state` survives rotation.
+fun provideEntryProviderInstaller(): CustomEntryProviderInstaller {
+    val state = CustomFeatureAState()
+
+    return { navigator ->
+        entry<CustomTabA> {
+            val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
+            ...
+        }
+        entry<CustomFeatureADetail> { key ->
+            LaunchedEffect(key.id) { state.markVisited(key.id) }
+            ...
+        }
     }
 }
 ```
 
 Open a few feature A details and tab A's list marks them as visited.
 
-- **Scoped to one installer:** the state is a parameter of feature A's `provideEntryProviderInstaller`, and nothing else asks Hilt for it. The class is `internal` to `featureA.impl`, which in a multi-module app means other features can't even name it.
-- **Scoped to specific entries:** inside the installer, an entry shares the state by using it. An entry that doesn't mention `state` has no other way to reach it, because there is no composition local or global to look it up from.
-- **Lifetime:** `@ActivityRetainedScoped` gives one instance per activity. It survives configuration changes and is dropped when the activity finishes. It is not tied to entries being on a back stack: popping every feature A entry would not reset it.
+- **Scoped to one installer:** `state` is a local variable of feature A's `provideEntryProviderInstaller`. Nothing outside that function can reach it, and Hilt doesn't know the class exists.
+- **Scoped to specific entries:** inside the installer, an entry shares the state by using it. An entry that doesn't mention `state` has no other way to reach it.
+- **Lifetime:** `@ActivityRetainedScoped` on the installer makes Hilt call the function once per activity, so the instance survives configuration changes and is dropped when the activity finishes. Without the annotation the function runs again after a rotation and the state starts empty. It is not tied to entries being on a back stack: popping every feature A entry would not reset it.
 - **Process death:** the holder is not saved. Navigation is restored, the holder starts empty.
-- **Other DI frameworks:** only the module is Hilt-specific. With another framework, declare the holder once per navigation host and pass it to the same installer.
 
 ### ViewModels
 

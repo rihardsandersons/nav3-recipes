@@ -34,14 +34,6 @@ internal data class CustomFeatureABottomSheet(val id: Int) : NavKey
 @InstallIn(ActivityRetainedComponent::class)
 internal object CustomFeatureAModule {
 
-    /**
-     * One [CustomFeatureAState] per activity, kept across configuration changes. Nothing outside
-     * this module asks for it, so only feature A's installer below can reach it.
-     */
-    @Provides
-    @ActivityRetainedScoped
-    fun provideState(): CustomFeatureAState = CustomFeatureAState()
-
     @IntoSet
     @Provides
     fun provideTopLevelDestination(): CustomTopLevelDestination = CustomTopLevelDestination(
@@ -55,59 +47,61 @@ internal object CustomFeatureAModule {
     @OptIn(ExperimentalMaterial3Api::class)
     @IntoSet
     @Provides
-    fun provideEntryProviderInstaller(
-        state: CustomFeatureAState,
-    ): CustomEntryProviderInstaller = { navigator ->
-        // Every entry below captures the same `state`. An entry shares it by using it; an entry
-        // that doesn't mention it has no way to get it.
-        entry<CustomTabA> {
-            val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
+    @ActivityRetainedScoped // Runs once per activity, so `state` survives rotation.
+    fun provideEntryProviderInstaller(): CustomEntryProviderInstaller {
+        // Shared by the entries below and by nothing else: an entry shares it by using it.
+        val state = CustomFeatureAState()
 
-            CustomTabAScreen(
-                visitedIds = visitedIds,
-                onDetailClick = { id -> navigator.navigate(CustomFeatureADetail(id)) },
-                onOpenDialog = { navigator.navigate(CustomFeatureADialog) },
-            )
-        }
-        entry<CustomFeatureADetail> { key ->
-            LaunchedEffect(key.id) { state.markVisited(key.id) }
+        return { navigator ->
+            entry<CustomTabA> {
+                val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
 
-            CustomFeatureADetailScreen(id = key.id)
-        }
-        entry<CustomFeatureADialog>(metadata = DialogSceneStrategy.dialog()) {
-            val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
+                CustomTabAScreen(
+                    visitedIds = visitedIds,
+                    onDetailClick = { id -> navigator.navigate(CustomFeatureADetail(id)) },
+                    onOpenDialog = { navigator.navigate(CustomFeatureADialog) },
+                )
+            }
+            entry<CustomFeatureADetail> { key ->
+                LaunchedEffect(key.id) { state.markVisited(key.id) }
 
-            CustomFeatureADialogContent(
-                visitedCount = visitedIds.size,
-                onConfirm = {
-                    state.clearVisited()
-                    navigator.goBack()
-                },
-                onCancel = { navigator.goBack() },
-            )
-        }
-        entry<CustomFeatureABottomSheet>(
-            metadata = CustomBottomSheetSceneStrategy.bottomSheet(),
-        ) { key ->
-            val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
+                CustomFeatureADetailScreen(id = key.id)
+            }
+            entry<CustomFeatureADialog>(metadata = DialogSceneStrategy.dialog()) {
+                val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
 
-            CustomFeatureABottomSheetContent(
-                id = key.id,
-                isVisited = key.id in visitedIds,
-                onToggleVisited = {
-                    if (key.id in visitedIds) {
-                        state.markNotVisited(key.id)
-                    } else {
-                        state.markVisited(key.id)
-                    }
-                    navigator.goBack()
-                },
-                // Close the sheet, then push another feature's screen onto tab A.
-                onOpenFeatureBDetail = {
-                    navigator.goBack()
-                    navigator.navigate(CustomFeatureBDetail(id = key.id))
-                },
-            )
+                CustomFeatureADialogContent(
+                    visitedCount = visitedIds.size,
+                    onConfirm = {
+                        state.clearVisited()
+                        navigator.goBack()
+                    },
+                    onCancel = { navigator.goBack() },
+                )
+            }
+            entry<CustomFeatureABottomSheet>(
+                metadata = CustomBottomSheetSceneStrategy.bottomSheet(),
+            ) { key ->
+                val visitedIds by state.visitedIds.collectAsStateWithLifecycle()
+
+                CustomFeatureABottomSheetContent(
+                    id = key.id,
+                    isVisited = key.id in visitedIds,
+                    onToggleVisited = {
+                        if (key.id in visitedIds) {
+                            state.markNotVisited(key.id)
+                        } else {
+                            state.markVisited(key.id)
+                        }
+                        navigator.goBack()
+                    },
+                    // Close the sheet, then push another feature's screen onto tab A.
+                    onOpenFeatureBDetail = {
+                        navigator.goBack()
+                        navigator.navigate(CustomFeatureBDetail(id = key.id))
+                    },
+                )
+            }
         }
     }
 }

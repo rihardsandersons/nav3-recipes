@@ -9,9 +9,8 @@ import kotlinx.coroutines.flow.update
  * State shared by feature A's entries: the ids of the CustomFeatureADetail entries that have been
  * opened.
  *
- * A plain class with no ViewModel, Android or DI types. [CustomFeatureAModule] decides how many
- * instances exist and who gets one: a single instance per activity, passed only to feature A's
- * entry provider installer.
+ * A plain class with no ViewModel, Android or DI types. Feature A's entry provider installer in
+ * [CustomFeatureAModule] creates the one instance and is the only code that holds it.
  *
  * It is kept in memory only: it survives configuration changes, and starts empty again after
  * process death.
