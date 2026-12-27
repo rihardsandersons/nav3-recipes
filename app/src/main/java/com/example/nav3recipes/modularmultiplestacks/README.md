@@ -15,7 +15,7 @@ Each feature is split into an `api` and an `impl` package, which stand in for th
 ```
 modularmultiplestacks              CustomModularMultipleStacksActivity: NavDisplay, navigation bar
   core.navigation                  rememberCustomNavigationState, CustomNavigator, CustomEntryProviderInstaller,
-                                   CustomTopLevelDestination, CustomSavedState,
+                                   CustomTopLevelDestination,
                                    CustomBottomSheetSceneStrategy, rememberCustomViewModelStoreNavEntryDecorator
   feature.featureA.api             CustomTabA (tab A), CustomFeatureADetail
   feature.featureA.impl            CustomFeatureADialog, CustomFeatureABottomSheet (internal keys),
@@ -70,13 +70,14 @@ The `NavDisplay` also replaces the default fade with horizontal slides: `transit
 
 ### Surviving configuration changes and process death
 
-Three pieces together bring everything back after the process is killed:
+This is the standard Navigation 3 setup, and two pieces bring the navigation back after the process is killed:
 
 - **Back stacks:** `rememberCustomNavigationState()` creates one `rememberNavBackStack()` for the tab history and one per tab. These are saved with the activity's saved state, which requires every key, in `api` and `impl` packages alike, to be `@Serializable`. Nav3 records each key's class name, so no feature has to register its keys anywhere central. With minification on, the key classes need keep rules, because they are looked up by name.
 - **Per-entry UI state:** `rememberSaveableStateHolderNavEntryDecorator()` restores `rememberSaveable` state inside each entry (the feature C detail's switch).
-- **Shared feature state:** `CustomFeatureAState` is created by Hilt, not in composition, so nothing saves it by default. It implements `CustomSavedState`, and the activity's `CustomSavedStateEffect` saves it next to the back stacks and restores it before any entry is composed, so the visited list comes back.
 
-The decorators alone are not enough: they restore state for entries that are on the back stack, so the back stack itself has to be saved as well.
+The decorator alone is not enough: it restores state for entries that are on the back stack, so the back stack itself has to be saved as well.
+
+`CustomFeatureAState` is not part of this. It is a plain object in memory, so after process death the screens come back and the visited list starts empty. State that has to outlive the process belongs in whatever the holder reads from, such as a database.
 
 ### Dialog and bottom sheet scenes
 
@@ -98,14 +99,14 @@ entry<CustomFeatureABottomSheet>(metadata = CustomBottomSheetSceneStrategy.botto
 - Both overlays read and change the same `CustomFeatureAState` as the tab A and detail screens.
 - An overlay is an ordinary key on the current tab's back stack. **Tab A → Open dialog** pushes the dialog. The bottom sheet entry is registered the same way, but the feature A detail screen is a placeholder for now, so no button opens it. Back, a tap outside, or `navigator.goBack()` pops it.
 - The sheet's **Open feature B detail** pops the sheet and then pushes `CustomFeatureBDetail` from `featureB.api`.
-- Because the overlay keys are `@Serializable` keys on a saved back stack, an open dialog or sheet comes back after process death, with the shared state.
+- Because the overlay keys are `@Serializable` keys on a saved back stack, an open dialog or sheet comes back after process death.
 
 ### Sharing state between one feature's entries
 
 Feature A's entries share a `CustomFeatureAState`. It is a plain class: no `ViewModel`, no Android types, no DI annotations.
 
 ```kotlin
-internal class CustomFeatureAState : CustomSavedState {
+internal class CustomFeatureAState {
     val visitedIds: StateFlow<List<Int>>
     fun markVisited(id: Int)
     ...
@@ -136,7 +137,7 @@ Open a few feature A details and tab A's list marks them as visited.
 - **Scoped to one installer:** the state is a parameter of feature A's `provideEntryProviderInstaller`, and nothing else asks Hilt for it. The class is `internal` to `featureA.impl`, which in a multi-module app means other features can't even name it.
 - **Scoped to specific entries:** inside the installer, an entry shares the state by using it. An entry that doesn't mention `state` has no other way to reach it, because there is no composition local or global to look it up from.
 - **Lifetime:** `@ActivityRetainedScoped` gives one instance per activity. It survives configuration changes and is dropped when the activity finishes. It is not tied to entries being on a back stack: popping every feature A entry would not reset it.
-- **Process death:** see `CustomSavedState` above. The holder returns its state from `save()` and takes it back in `restore()`; a second multibinding, `provideSavedState`, lets the activity save it without knowing its type.
+- **Process death:** the holder is not saved. Navigation is restored, the holder starts empty.
 - **Other DI frameworks:** only the module is Hilt-specific. With another framework, declare the holder once per navigation host and pass it to the same installer.
 
 ### ViewModels

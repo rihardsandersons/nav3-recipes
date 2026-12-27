@@ -21,8 +21,6 @@ import androidx.navigation3.ui.NavDisplay
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomBottomSheetSceneStrategy
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomEntryProviderInstaller
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomNavigator
-import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomSavedState
-import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomSavedStateEffect
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomTopLevelDestination
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.rememberCustomNavigationState
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.toEntries
@@ -40,9 +38,6 @@ class CustomModularMultipleStacksActivity : ComponentActivity() {
     @Inject
     lateinit var topLevelDestinations: Set<@JvmSuppressWildcards CustomTopLevelDestination>
 
-    @Inject
-    lateinit var savedStates: Set<@JvmSuppressWildcards CustomSavedState>
-
     override fun onCreate(savedInstanceState: Bundle?) {
         setEdgeToEdgeConfig()
         super.onCreate(savedInstanceState)
@@ -51,10 +46,6 @@ class CustomModularMultipleStacksActivity : ComponentActivity() {
         val topLevelKeys = navigationBarItems.map { it.key }.toSet()
 
         setContent {
-            // Features' own state holders are created by Hilt, so they are saved and restored
-            // here, before any entry reads them.
-            CustomSavedStateEffect(savedStates)
-
             // The back stacks live in composition, saved with rememberNavBackStack, so they
             // survive configuration changes and process death.
             val navigationState = rememberCustomNavigationState(

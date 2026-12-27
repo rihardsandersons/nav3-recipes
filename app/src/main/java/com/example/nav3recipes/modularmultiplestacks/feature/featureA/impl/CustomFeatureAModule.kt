@@ -10,7 +10,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomBottomSheetSceneStrategy
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomEntryProviderInstaller
-import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomSavedState
 import com.example.nav3recipes.modularmultiplestacks.core.navigation.CustomTopLevelDestination
 import com.example.nav3recipes.modularmultiplestacks.feature.featureA.api.CustomFeatureADetail
 import com.example.nav3recipes.modularmultiplestacks.feature.featureA.api.CustomTabA
@@ -42,11 +41,6 @@ internal object CustomFeatureAModule {
     @Provides
     @ActivityRetainedScoped
     fun provideState(): CustomFeatureAState = CustomFeatureAState()
-
-    /** Lets the activity save the state for process death without knowing its type. */
-    @IntoSet
-    @Provides
-    fun provideSavedState(state: CustomFeatureAState): CustomSavedState = state
 
     @IntoSet
     @Provides
