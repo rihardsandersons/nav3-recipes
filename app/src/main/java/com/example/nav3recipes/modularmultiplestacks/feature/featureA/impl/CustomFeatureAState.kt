@@ -1,0 +1,34 @@
+package com.example.nav3recipes.modularmultiplestacks.feature.featureA.impl
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * State shared by feature A's entries: the ids of the CustomFeatureADetail entries that have been
+ * opened.
+ *
+ * A plain class with no ViewModel, Android or DI types. Feature A's entry provider installer in
+ * [CustomFeatureAModule] creates the one instance and is the only code that holds it.
+ *
+ * It is kept in memory only: it survives configuration changes, and starts empty again after
+ * process death.
+ */
+internal class CustomFeatureAState {
+
+    private val _visitedIds = MutableStateFlow<List<Int>>(emptyList())
+    val visitedIds: StateFlow<List<Int>> = _visitedIds.asStateFlow()
+
+    fun markVisited(id: Int) {
+        _visitedIds.update { ids -> if (id in ids) ids else ids + id }
+    }
+
+    fun markNotVisited(id: Int) {
+        _visitedIds.update { ids -> ids - id }
+    }
+
+    fun clearVisited() {
+        _visitedIds.value = emptyList()
+    }
+}
